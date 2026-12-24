@@ -17,6 +17,7 @@ Python 3.11+，工作目录为 lab-kit/。
 | knowledge/*.md | D2 | 3 份示例知识文档；练习时换成自己的 10–30 份真实文档 |
 | score_eval.py | D1 / D4 | 评估集模板生成、打分、回归对比 |
 | Dockerfile / docker-compose.yml | F1 | 最小容器与健康检查 |
+| beginner/ask_client.py | C1 / 关卡 5 | 用 Python 发 UTF-8 请求问 /ask，避开 Git Bash 里 curl 中文变 GBK 的坑 |
 | requirements.txt | C1 进阶 | FastAPI 版依赖清单（骨架不必需） |
 | data/ | — | 脚本运行产物，已生成 tickets_dirty.csv 与 eval_set_template.csv |
 
@@ -29,8 +30,10 @@ py score_eval.py --self-test
 py app.py --self-test
 docker compose up --build
 curl http://127.0.0.1:8000/health
-curl -X POST http://127.0.0.1:8000/ask -H "Content-Type: application/json" -d "{\"question\":\"退换货时限是几天\"}"
+py beginner/ask_client.py "退换货时限是几天"
 ```
+
+中文提问不要用 `curl -d "{...中文...}"`：Git Bash 传给 curl.exe 的中文会变成 GBK 字节，服务端按 UTF-8 解码报 `'utf-8' codec can't decode byte 0xcd`。非要用 curl 就把请求体存成 UTF-8 文件，`curl ... --data-binary @ask.json`。
 
 ## 本机实测结果（2026-12-24，非估算）
 
@@ -42,6 +45,7 @@ curl -X POST http://127.0.0.1:8000/ask -H "Content-Type: application/json" -d "{
 
 1. 关键词评测直接 `in` 比较会被空格、全半角、大小写坑出假阴性：score_eval.py 的 norm() 做了归一化，修复前 baseline 命中率被误算成 50%。
 2. 中文没有空格分词，整句当一个 token 会导致检索永远不命中：app.py 的 tokens() 改用 2-gram。
+3. Windows Git Bash 里 `curl -d` 带中文会按 GBK 发出，服务端 utf-8 解码直接 400（`byte 0xcd`）：中文提问改用 `beginner/ask_client.py`，或把 JSON 写成 UTF-8 文件再 `--data-binary @ask.json`。
 
 ## 边界说明
 
