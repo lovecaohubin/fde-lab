@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+rag/build/
+rag/llm_key.txt*
+.tmpcheck/
