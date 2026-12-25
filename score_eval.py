@@ -13,6 +13,7 @@
 预测 pred.csv 列：id,answer,refused,cited_doc
 """
 import csv
+import io
 import sys
 from pathlib import Path
 
@@ -38,8 +39,16 @@ def norm(s):
 
 
 def read_csv(path, cols):
-    with open(path, "r", encoding="utf-8-sig", newline="") as f:
-        rows = list(csv.DictReader(f))
+    raw = Path(path).read_bytes()
+    for enc in ("utf-8-sig", "utf-8", "gb18030"):   # 记事本另存的 CSV 常是 GBK
+        try:
+            text = raw.decode(enc)
+            break
+        except UnicodeDecodeError:
+            continue
+    else:
+        text = raw.decode("utf-8", errors="replace")
+    rows = list(csv.DictReader(io.StringIO(text, newline="")))
     missing = [c for c in cols if c not in (rows[0].keys() if rows else [])]
     if missing:
         raise ValueError(f"{path} 缺列：{missing}")

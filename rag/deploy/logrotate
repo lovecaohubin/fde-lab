@@ -1,0 +1,9 @@
+/var/log/rag/ask.jsonl {
+    daily
+    rotate 30
+    missingok
+    notifempty
+    compress
+    delaycompress
+    create 640 rag rag
+}

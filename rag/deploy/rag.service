@@ -1,0 +1,19 @@
+[Unit]
+Description=RAG knowledge QA service
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=rag
+Group=rag
+WorkingDirectory=/opt/rag
+EnvironmentFile=/etc/rag/rag.env
+ExecStart=/usr/bin/python3 /opt/rag/rag.py serve 8010
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

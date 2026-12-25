@@ -17,6 +17,7 @@ Python 3.11+，工作目录为 lab-kit/。
 | knowledge/*.md | D2 | 3 份示例知识文档；练习时换成自己的 10–30 份真实文档 |
 | score_eval.py | D1 / D4 | 评估集模板生成、打分、回归对比 |
 | Dockerfile / docker-compose.yml | F1 | 最小容器与健康检查 |
+| rag/rag.py | D2 进阶 | 从 0 到 1 的最小 RAG：ingest / search / prompt / ask / eval / serve，操作步骤见 rag/README.md |
 | beginner/ask_client.py | C1 / 关卡 5 | 用 Python 发 UTF-8 请求问 /ask，避开 Git Bash 里 curl 中文变 GBK 的坑 |
 | requirements.txt | C1 进阶 | FastAPI 版依赖清单（骨架不必需） |
 | data/ | — | 脚本运行产物，已生成 tickets_dirty.csv 与 eval_set_template.csv |

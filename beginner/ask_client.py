@@ -13,11 +13,12 @@
   py beginner/ask_client.py "帮我预测下季度股价"     # 预期被拒答
 """
 import json
+import os
 import sys
 import urllib.error
 import urllib.request
 
-URL = "http://127.0.0.1:8000/ask"
+URL = os.environ.get("ASK_URL", "http://127.0.0.1:8000/ask")   # 换端口：ASK_URL=http://127.0.0.1:8010/ask
 
 
 def ask(question, url=URL, timeout=10):
@@ -52,7 +53,8 @@ def main():
     print(f"HTTP {code}  问题: {question}")
     print(f"  是否拒答 : {data.get('refused')}")
     print(f"  引用文档 : {data.get('cited_doc') or '-'}")
-    print(f"  检索得分 : {data.get('score')}")
+    score = data.get('score') if data.get('score') is not None else data.get('coverage')
+    print(f"  检索得分 : {score}  ({data.get('mode', '-')})")
     print(f"  回答     : {data.get('answer', '')[:200]}")
     return 0
 
