@@ -16,7 +16,7 @@
 
 Windows Server 的步骤见附录 A；不想装 nginx 的最小版见附录 B。云主机与内网服务器步骤完全相同，只是防火墙改为安全组。
 
-**规模参考（本机实测）**：1 份 docx、111367 字、362 个知识块，`chunks.jsonl` 约 375 KB，索引全部在内存；`app.html` 约 16 KB。2 核 4 GB 的机器足够，瓶颈在模型接口而不在本机算力。
+**规模参考（本机实测）**：1 份 docx、112395 字、341 个知识块，`chunks.jsonl` 约 373 KB，索引全部在内存；`app.html` 约 16 KB。2 核 4 GB 的机器足够，瓶颈在模型接口而不在本机算力。
 
 ## 1. 准备清单
 
@@ -70,7 +70,7 @@ cd /opt/rag
 sudo -u rag python3 rag.py ingest rag/docs
 ```
 
-预期：`文档 1 份`、`切块 362 块`，块长 `9/329/828`。数字对不上说明文档版本不同，先核对 `docs/` 内容。
+预期：`文档 1 份`、`切块 341 块`，块长 `20/355/828`。数字对不上说明文档版本不同，先核对 `docs/` 内容。
 
 ## 4. 写配置（key 只放这里）
 
@@ -113,7 +113,7 @@ sudo -u rag bash -c 'set -a; source /etc/rag/rag.env; set +a; exec python3 rag.p
 另开一个窗口：
 
 ```bash
-curl -s http://127.0.0.1:8010/health          # {"status":"ok","chunks":362}
+curl -s http://127.0.0.1:8010/health          # {"status":"ok","chunks":341}
 curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8010/   # 200
 printf '{"question":"H100 SXM的功耗（TDP）"}' | \
   curl -s -X POST http://127.0.0.1:8010/ask -H "Content-Type: application/json" \
@@ -121,7 +121,7 @@ printf '{"question":"H100 SXM的功耗（TDP）"}' | \
 tail -n 1 /var/log/rag/ask.jsonl
 ```
 
-预期：health 返回 362 块；网页 200；提问返回 `"mode": "llm"`、`"refused": false`、答案为 700W；审计日志落一行含 `ts/question/refused/cited_doc/mode/coverage`。**这一步失败就不要往下做**，按第 10 节排查。确认无误后 Ctrl+C 停掉前台进程。
+预期：health 返回 341 块；网页 200；提问返回 `"mode": "llm"`、`"refused": false`、答案为 700W；审计日志落一行含 `ts/question/refused/cited_doc/mode/coverage`。**这一步失败就不要往下做**，按第 10 节排查。确认无误后 Ctrl+C 停掉前台进程。
 
 ## 6. 交给 systemd 常驻
 

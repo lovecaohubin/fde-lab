@@ -79,7 +79,8 @@ def read_txt(p: Path) -> str:
 
 def read_docx(p: Path) -> str:
     """零依赖读 .docx：docx 本质是 zip；正文在 word/document.xml，样式名在 word/styles.xml。
-    有真实样式就按样式认标题、丢目录行；没有样式（纯文本贴进 Word 的）就靠后面的启发式。"""
+    表格按行合并（单元格用 | 分隔），否则每个单元格会变成独立一行，切块时同一型号的
+    算力与功率容易被切到两块，检索只命中算力就答错功耗。"""
     with zipfile.ZipFile(p) as z:
         root = ET.fromstring(z.read("word/document.xml"))
         names = {}
@@ -87,20 +88,38 @@ def read_docx(p: Path) -> str:
             for st in ET.fromstring(z.read("word/styles.xml")).iter(W + "style"):
                 nm = st.find(W + "name")
                 names[st.get(W + "styleId") or ""] = (nm.get(W + "val") or "").lower() if nm is not None else ""
-    lines = []
-    for para in root.iter(W + "p"):
-        s = "".join(t.text or "" for t in para.iter(W + "t")).strip()
+    body = root.find(W + "body")
+
+    def para_text(para):
+        return "".join(t.text or "" for t in para.iter(W + "t")).strip()
+
+    def para_line(para):
+        s = para_text(para)
         if not s:
-            continue
+            return None
         sid, ppr = "", para.find(W + "pPr")
         if ppr is not None and ppr.find(W + "pStyle") is not None:
             sid = ppr.find(W + "pStyle").get(W + "val") or ""
         name = names.get(sid, "")
         if name.startswith(("toc", "目录")):
-            continue                          # 目录行是重复的标题+页码，丢掉
+            return None                      # 目录行是重复的标题+页码，丢掉
         if name.startswith(("heading", "标题")):
             s = "## " + s
-        lines.append(s)
+        return s
+
+    lines = []
+    for node in body if body is not None else root:
+        if node.tag == W + "p":
+            s = para_line(node)
+            if s:
+                lines.append(s)
+        elif node.tag == W + "tbl":
+            for tr in node.findall(W + "tr"):
+                cells = [" ".join(filter(None, (para_text(pp) for pp in tc.iter(W + "p")))).strip()
+                         for tc in tr.findall(W + "tc")]
+                row = " | ".join(cells)
+                if row.strip(" |"):
+                    lines.append(row)
     return "\n".join(lines)
 
 
@@ -193,6 +212,10 @@ def tokens(s: str):
     return out
 
 
+# 中文 2-gram 下「功耗」与「功率」互不相交，做最小同义扩展；只用于 BM25 打分，不参与覆盖率
+QUERY_SYNONYMS = {"功耗": "功率", "功率": "功耗", "时延": "延迟", "延迟": "时延"}
+
+
 class Index:
     def __init__(self, chunks):
         self.chunks = chunks
@@ -208,11 +231,13 @@ class Index:
 
     def search(self, question, k=TOP_K):
         q = list(dict.fromkeys(tokens(question)))
+        terms = list(dict.fromkeys(q + [w for a, b in QUERY_SYNONYMS.items() if a in q
+                                       for w in tokens(b)]))
         res = []
         for i, c in enumerate(self.chunks):
             tf, dl = self.tfs[i], self.dls[i]
             s = 0.0
-            for w in q:
+            for w in terms:
                 f = tf.get(w, 0)
                 if f:
                     s += self.idf[w] * f * (K1 + 1) / (f + K1 * (1 - B + B * dl / self.avgdl))
@@ -235,7 +260,12 @@ def build_prompt(question: str, hits) -> str:
         "1. 资料与问题主题相关时，必须基于资料作答：即使资料只是片段，也要写出能确认的部分并标 [编号]。\n"
         "   只有资料与问题完全无关时才回答：「" + REFUSE_TEXT + "」，不要猜测或编造。\n"
         "2. 用到的每一条资料，在句末用 [编号] 标注，例如 [1]。\n"
-        "3. 用中文，直接给结论，不超过 150 字。\n\n"
+        "3. 数值必须对应问题所问的指标口径：区分算力（TFLOPS／PFLOPS）、功率（W／kW）、"
+        "带宽（TB/s／GB/s）、显存（GB）、时延（s／ms）等不同量纲。\n"
+        "   资料里只有别的指标数值（例如问功耗却只找到算力）时，明确说明资料未给出该指标，"
+        "不得拿其他数值充当答案。\n"
+        "4. 数值必须取自问题所指型号／对象对应的那一条资料，不得把其他型号或对象的数值套用过来。\n"
+        "5. 用中文，先点明问题所问的概念或术语，再给结论，不超过 150 字。\n\n"
         "【资料】\n" + "\n\n".join(blocks) + "\n【资料结束】\n\n"
         "问题：" + question + "\n回答："
     )
